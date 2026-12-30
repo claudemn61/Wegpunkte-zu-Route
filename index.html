@@ -41,12 +41,14 @@ dialog::backdrop{background:#0008}
 <body>
 <main>
 <h1>Wegpunkte → Route</h1>
-<div class="mut">GPX, CUP oder KML laden. Die Dateien bleiben auf deinem Gerät.</div>
+<div class="mut">GPX, CUP, KML oder XCTrack-Aufgaben laden. Die Dateien bleiben auf deinem Gerät.</div>
 <div class="mut" id="offline"></div>
 
 <h2>1. Sammlung laden</h2>
 <div class="card">
   <input type="file" id="file" multiple>
+  <div class="row"><label for="qrfile">QR-Code einer Aufgabe (XCTrack): fotografieren oder Screenshot wählen</label></div>
+  <input type="file" id="qrfile" accept="image/*">
   <div id="loadmsg" class="mut"></div>
 </div>
 
@@ -74,7 +76,7 @@ dialog::backdrop{background:#0008}
     <div class="row"><button id="undo" disabled>Letzte Umbenennung rückgängig</button></div>
     <div id="renmsg" class="mut"></div>
   </details>
-  <div class="row"><button id="rev">Reihenfolge umkehren</button><button id="clear">Liste leeren</button></div>
+  <div class="row"><button id="rev">Reihenfolge umkehren</button><button id="clear">Liste leeren</button><button id="resetz">Eigene Zonen zurücksetzen</button></div>
   <div id="stats" class="mut row"></div>
   <ul id="list"></ul>
 </div>
@@ -95,6 +97,7 @@ dialog::backdrop{background:#0008}
 <div class="row"><button id="dreset">Wie alle</button><button id="dok" class="main">Fertig</button></div></dialog>
 
 <script src="qrcode.js"></script>
+<script src="jsqr.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const DEF={cyl:400,line:400,fai:3000};
@@ -121,13 +124,27 @@ function parseXML(t){const d=new DOMParser().parseFromString(t,'application/xml'
     const [lon,lat,e]=(txt(pt,'coordinates')||'').split(',').map(num);return lat==null?[]:[{name:txt(p,'name'),lat,lon,ele:e||null}]});
   let els=all('wpt');if(!els.length)els=all('rtept');
   return els.map(e=>({name:txt(e,'name'),lat:num(e.getAttribute('lat')),lon:num(e.getAttribute('lon')),ele:num(txt(e,'ele'))})).filter(p=>p.lat!==null&&p.lon!==null)}
-async function load(files){const msg=[];for(const f of files){try{const t=await f.text();const pts=t.trimStart().startsWith('<')?parseXML(t):parseCUP(t);
+async function load(files){const msg=[];for(const f of files){try{const t=await f.text(),h=t.replace(/^\uFEFF/,'').trimStart();
+    const pts=h.startsWith('<')?parseXML(t):h.startsWith('{')||h.startsWith('XCTSK')?parseTask(t):parseCUP(t);
     if(!pts.length){msg.push(f.name+': keine Wegpunkte gefunden');continue}
-    if(!S.points.length){S.name=f.name.replace(/\.[^.]+$/,'');$('rname').value=S.name}
-    delete S.undo;
-    for(const p of pts)S.points.push({...p,name:p.name||'WP',on:true,zone:null});msg.push(f.name+': '+pts.length+' Punkte')}
+    add(pts,f.name.replace(/\.[^.]+$/,''));msg.push(f.name+': '+pts.length+' Punkte')}
   catch(e){msg.push(f.name+': '+e.message)}}
   $('loadmsg').textContent=msg.join(' · ');render()}
+
+/* ---------- XCTrack ---------- */
+function unpoly(z){const o=[];let v=0,sh=0;for(let i=0;i<z.length;i++){const c=z.charCodeAt(i)-63;v|=(c&31)<<sh;sh+=5;if(c<32){o.push(v&1?~(v>>1):v>>1);v=0;sh=0}}return o}
+function parseTask(t){t=t.replace(/^\uFEFF/,'').trim();if(t.startsWith('XCTSKZ:'))throw Error('Komprimierter Code (XCTSKZ) wird noch nicht unterstützt');
+  let j;try{j=JSON.parse(t.replace(/^XCTSK:/,''))}catch(e){throw Error('Keine XCTrack-Aufgabe')}
+  const pts=Array.isArray(j.t)?j.t.map(p=>{const [lon,lat,ele,r]=unpoly(String(p.z||''));return{name:p.n,lat:lat/1e5,lon:lon/1e5,ele,radius:r}}):
+    (j.turnpoints||[]).map(p=>({name:p.wp?.name,lat:num(p.wp?.lat),lon:num(p.wp?.lon),ele:num(p.wp?.altSmoothed),radius:num(p.radius)}));
+  return pts.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({...p,name:String(p.name??''),ele:Number.isFinite(p.ele)?p.ele:null}))}
+function add(pts,title){if(!S.points.length){S.name=title;$('rname').value=title}
+  for(const {radius,...p} of pts)S.points.push({...p,name:p.name||'WP',on:true,zone:radius>0?{...newZone(),r:{...DEF,cyl:radius}}:null})}
+async function readQR(file){const img=await createImageBitmap(file);
+  for(const max of [1600,1000,2600,600]){const k=Math.min(1,max/Math.max(img.width,img.height)),c=el('canvas',{width:Math.round(img.width*k),height:Math.round(img.height*k)}),g=c.getContext('2d');
+    g.drawImage(img,0,0,c.width,c.height);const hit=jsQR(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+    if(hit)return new TextDecoder().decode(new Uint8Array(hit.binaryData))}
+  throw Error('Kein QR-Code erkannt. Näher und gerade fotografieren oder einen Screenshot nehmen')}
 
 /* ---------- Route ---------- */
 function route(){const on=S.points.filter(p=>p.on),used=new Set();
@@ -207,6 +224,11 @@ function drawQR(){try{qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];co
 
 let dl=null;
 $('file').onchange=e=>{load([...e.target.files]).then(()=>e.target.value='')};
+$('qrfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('loadmsg').textContent='QR-Code wird gelesen …';
+  try{if(typeof jsQR=='undefined')throw Error('QR-Leser konnte nicht geladen werden');const pts=parseTask(await readQR(f));if(!pts.length)throw Error('Aufgabe enthält keine Punkte');
+    add(pts,'XCTrack-Aufgabe');$('loadmsg').textContent='QR-Code: '+pts.length+' Punkte';render()}
+  catch(x){$('loadmsg').textContent=x.message}e.target.value=''};
+$('resetz').onclick=()=>{S.points.forEach(p=>p.zone=null);render()};
 $('rname').oninput=e=>{S.name=e.target.value||'Route'};
 const pad=n=>String(n).padStart(num($('digits').value)||2,'0');
 $('dname').onchange=e=>{const v=e.target.value.trim();if(!v)return;const i=S.points.filter(p=>p.on).indexOf(editing);
