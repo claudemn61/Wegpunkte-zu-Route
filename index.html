@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wegpunkte zu Route</title>
 <meta name="apple-mobile-web-app-title" content="Wegpunkte">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0069a8">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="claude:search" content="Konverter für Gleitschirm- und Segelflug-Wegpunkte. Man lädt GPX-, CUP- oder KML-Dateien, ordnet die Punkte zu einer Route, wählt Zylinder, Linie oder FAI-Sektor und speichert als CUP, GPX oder QR-Code.">
 <style>
 :root{--bg:#f1f4f9;--card:#fff;--fg:#10151c;--mut:#4d5868;--line:#c9d3e0;--blue:#0069a8;--pur:#9012c8;--warn:#9a5b00}
@@ -37,6 +42,7 @@ dialog::backdrop{background:#0008}
 <main>
 <h1>Wegpunkte → Route</h1>
 <div class="mut">GPX, CUP oder KML laden. Die Dateien bleiben auf deinem Gerät.</div>
+<div class="mut" id="offline"></div>
 
 <h2>1. Sammlung laden</h2>
 <div class="card">
@@ -81,7 +87,7 @@ dialog::backdrop{background:#0008}
 <dialog id="dlg"><div class="row"><label for="dname">Name</label><input type="text" id="dname"></div><div class="card" id="dzone"></div>
 <div class="row"><button id="dreset">Wie alle</button><button id="dok" class="main">Fertig</button></div></dialog>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="qrcode.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const DEF={cyl:400,line:400,fai:3000};
@@ -219,6 +225,9 @@ function start(d){if(d&&d.points){S=d;$('rname').value=S.name}
   window.claude?.use?.('downloads').then(x=>{dl=x;if(!x)$('savemsg').textContent='Speichern ist in dieser Ansicht nicht verfügbar.';const hidden=$('qr').hidden;render();if(!hidden)drawQR()})}
 window.claude?.hot?.snapshot(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+<script>
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{document.getElementById("offline").textContent="✓ Offline bereit"}).catch(()=>{})}
 </script>
 </body>
 </html>
