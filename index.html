@@ -59,7 +59,11 @@ dialog::backdrop{background:#0008}
   <details><summary>Punkte im Batch umbenennen</summary>
     <div class="mut row">Gilt für alle angehakten Punkte, in der Reihenfolge der Liste.</div>
     <div class="row"><label for="pat">Muster</label><input type="text" id="pat" value="WP{nr}"></div>
-    <div class="mut">{nr} = Nummer, {name} = bisheriger Name, {hoehe} = Höhe in m</div>
+    <div class="mut">{nr} = Nummer, {name} = bisheriger Name, {hoehe} = Höhe in m, {abflughoehe} = nötige Höhe in m, um den nächsten Punkt zu erreichen. Beispiel: {abflughoehe}m_{nr}</div>
+    <div class="row"><label for="glide">Gleitzahl</label><input type="number" id="glide" value="8" min="1" step="0.5"></div>
+    <div class="row"><label for="safety">Sicherheitshöhe am nächsten Punkt (m)</label><input type="number" id="safety" value="300" min="0" step="50"></div>
+    <div class="row"><label for="round">Aufrunden auf (m)</label><input type="number" id="round" value="50" min="1"></div>
+    <div class="mut">Geradlinig gerechnet, ohne Wind und ohne Gelände dazwischen.</div>
     <div class="row"><label for="startnr">Erste Nummer</label><input type="number" id="startnr" value="1" min="0"><label for="digits">Stellen</label><input type="number" id="digits" value="2" min="1" max="4"></div>
     <div class="row"><button id="dopat">Muster anwenden</button></div>
     <div class="row"><input type="text" id="find" placeholder="Suchen" aria-label="Suchen" size="8"><input type="text" id="repl" placeholder="Ersetzen durch" aria-label="Ersetzen durch" size="8"><button id="dofind">Ersetzen</button></div>
@@ -84,7 +88,8 @@ dialog::backdrop{background:#0008}
 </div>
 </main>
 
-<dialog id="dlg"><div class="row"><label for="dname">Name</label><input type="text" id="dname"></div><div class="card" id="dzone"></div>
+<dialog id="dlg"><div class="row"><label for="dname">Name</label><input type="text" id="dname"></div>
+<div class="row"><label for="dele">Höhe (m)</label><input type="number" id="dele"></div><div class="card" id="dzone"></div>
 <div class="row"><button id="dreset">Wie alle</button><button id="dok" class="main">Fertig</button></div></dialog>
 
 <script src="qrcode.js"></script>
@@ -127,6 +132,11 @@ function route(){const on=S.points.filter(p=>p.on),used=new Set();
   return on.map((p,i)=>{let base=p.name,n=base,k=2;while(used.has(n))n=base+'_'+k++;used.add(n);
     return{...p,name:n,z:p.zone||S.zone}})}
 function km(a,b){const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+
+function glideCfg(){return{g:num($('glide').value)>0?num($('glide').value):8,s:num($('safety').value)??300,r:num($('round').value)>0?num($('round').value):1}}
+function startAlt(a,b){if(!b||b.ele===null)return null;const c=glideCfg(),h=b.ele+c.s+km(a,b)*1000/c.g;return Math.ceil(h/c.r-1e-9)*c.r}
+function expand(t,p,nr){const on=S.points.filter(x=>x.on),i=on.indexOf(p),alt=i<0?null:startAlt(p,on[i+1]);
+  return t.replace(/\{(nr|name|hoehe|abflughoehe)\}/g,(m,k)=>k=='nr'?nr:k=='name'?p.name:k=='hoehe'?(p.ele===null?'?':Math.round(p.ele)):alt===null?'?':alt)}
 
 /* ---------- Ausgabe ---------- */
 function dm(v,w,h){const t=Math.round(Math.abs(v)*60000),d=Math.floor(t/60000);return String(d).padStart(w,'0')+((t-d*60000)/1000).toFixed(3).padStart(6,'0')+h[v>=0?0:1]}
@@ -177,8 +187,8 @@ function render(){
   const r=route();let k=0;
   $('list').replaceChildren(...S.points.map((p,i)=>{const cb=el('input',{type:'checkbox',checked:p.on,ariaLabel:'In Route'});cb.onchange=()=>{p.on=cb.checked;render()};
     const name=p.on?r[k++].name:p.name;
-    const nm=el('button',{className:'nm'},name,el('small',{},label(p.zone||S.zone)+(p.zone?' (eigen)':'')));
-    nm.onclick=()=>{editing=p;delete p._tmp;$('dname').value=p.name;drawDialog();$('dlg').showModal()};
+    const nm=el('button',{className:'nm'},name,el('small',{},label(p.zone||S.zone)+(p.zone?' (eigen)':'')+(p.on&&r[k]&&startAlt(p,r[k])!==null?' · Abflug '+startAlt(p,r[k])+' m':'')));
+    nm.onclick=()=>{editing=p;delete p._tmp;$('dname').value=p.name;$('dele').value=p.ele===null?'':Math.round(p.ele);drawDialog();$('dlg').showModal()};
     return el('li',{className:p.on?'':'off'},cb,nm,el('button',{className:'s',ariaLabel:'Nach oben',onclick:()=>move(i,-1)},'↑'),el('button',{className:'s',ariaLabel:'Nach unten',onclick:()=>move(i,1)},'↓'))}));
   const d=r.slice(1).reduce((s,p,i)=>s+km(r[i],p),0);
   $('stats').textContent=S.points.length?`${r.length} Punkte · ${d.toFixed(1)} km von Punkt zu Punkt`:'Noch keine Punkte geladen.';
@@ -196,17 +206,24 @@ function drawQR(){try{qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];co
 let dl=null;
 $('file').onchange=e=>{load([...e.target.files]).then(()=>e.target.value='')};
 $('rname').oninput=e=>{S.name=e.target.value||'Route'};
-$('dname').onchange=e=>{const v=e.target.value.trim();if(v){editing.name=v;render()}};
+const pad=n=>String(n).padStart(num($('digits').value)||2,'0');
+$('dname').onchange=e=>{const v=e.target.value.trim();if(!v)return;const i=S.points.filter(p=>p.on).indexOf(editing);
+  editing.name=expand(v,editing,pad((num($('startnr').value)??1)+Math.max(i,0)));e.target.value=editing.name;render()};
+$('dele').onchange=e=>{editing.ele=num(e.target.value);render()};
 function rename(fn){const on=S.points.filter(p=>p.on),names=on.map((p,i)=>(fn(p,i)??'').trim()||p.name),n=on.filter((p,i)=>names[i]!==p.name).length;
   if(n){S.undo=S.points.map(p=>p.name);S.undoP=S.points.slice();on.forEach((p,i)=>p.name=names[i])}
   $('renmsg').textContent=n+' Punkte umbenannt.';render()}
-$('dopat').onclick=()=>{const a=num($('startnr').value)??1,w=num($('digits').value)||2;
-  rename((p,i)=>$('pat').value.replace(/\{(nr|name|hoehe)\}/g,(m,k)=>k=='nr'?String(a+i).padStart(w,'0'):k=='name'?p.name:p.ele===null?'':Math.round(p.ele)))};
+$('dopat').onclick=()=>{const a=num($('startnr').value)??1;
+  rename((p,i)=>expand($('pat').value,p,pad(a+i)));
+  if(/\{(abflug)?hoehe\}/.test($('pat').value)){const q=S.points.filter(p=>p.on&&p.name.includes('?')).length;
+    if(q)$('renmsg').textContent+=' '+q+' mit «?»: Höhe fehlt oder kein nächster Punkt.'}};
 $('dofind').onclick=()=>{const f=$('find').value;if(f)rename(p=>p.name.split(f).join($('repl').value))};
 $('getnames').onclick=()=>{$('names').value=S.points.filter(p=>p.on).map(p=>p.name).join('\n')};
 $('setnames').onclick=()=>{const l=$('names').value.split(/\r?\n/);rename((p,i)=>l[i])};
 $('undo').onclick=()=>{S.undoP.forEach((p,i)=>p.name=S.undo[i]);delete S.undo;delete S.undoP;$('renmsg').textContent='Rückgängig gemacht.';render()};
 $('fcup').onchange=$('fgpx').onchange=render;
+for(const id of ['glide','safety','round']){try{const v=localStorage.getItem('wp-'+id);if(v)$(id).value=v}catch(e){}
+  $(id).addEventListener('change',()=>{try{localStorage.setItem('wp-'+id,$(id).value)}catch(e){}render()})}
 $('rev').onclick=()=>{S.points.reverse();render()};
 $('clear').onclick=()=>{S.points=[];delete S.undo;delete S.undoP;$('loadmsg').textContent='';render()};
 $('dok').onclick=()=>$('dlg').close();
