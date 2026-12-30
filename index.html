@@ -58,8 +58,9 @@ dialog::backdrop{background:#0008}
   <div class="row"><label for="rname">Name</label><input type="text" id="rname" value="Route"></div>
   <details><summary>Punkte im Batch umbenennen</summary>
     <div class="mut row">Gilt für alle angehakten Punkte, in der Reihenfolge der Liste.</div>
-    <div class="row"><label for="preset">Muster</label><select id="preset"><option>WP{nr}</option><option>{abflughoehe}m_{nr}</option><option>{abflughoehe}m_{name}</option><option>{hoehe}m_{nr}</option><option>{nr}_{name}</option><option>{name}_{hoehe}m</option><option value="">Eigenes Muster …</option></select></div>
-    <div class="row" id="patrow" hidden><label for="pat">Eigenes Muster</label><input type="text" id="pat" value="WP{nr}"></div>
+    <div class="row"><label for="preset">Muster</label><select id="preset"></select></div>
+    <div class="row"><label for="pat">Text</label><input type="text" id="pat" value="WP{nr}"></div>
+    <div class="row"><button id="padd">Neu hinzufügen</button><button id="pset">Eintrag ändern</button><button id="pdel">Eintrag löschen</button><button id="preset0">Standardliste</button></div>
     <div class="mut">{nr} = Nummer, {name} = bisheriger Name, {hoehe} = Höhe in m, {abflughoehe} = nötige Höhe in m, um den nächsten Punkt zu erreichen. Beispiel: {abflughoehe}m_{nr}</div>
     <div class="row"><label for="glide">Gleitzahl</label><input type="number" id="glide" value="8" min="1" step="0.5"></div>
     <div class="row"><label for="safety">Sicherheitshöhe am nächsten Punkt (m)</label><input type="number" id="safety" value="300" min="0" step="50"></div>
@@ -214,7 +215,17 @@ $('dele').onchange=e=>{editing.ele=num(e.target.value);render()};
 function rename(fn){const on=S.points.filter(p=>p.on),names=on.map((p,i)=>(fn(p,i)??'').trim()||p.name),n=on.filter((p,i)=>names[i]!==p.name).length;
   if(n){S.undo=S.points.map(p=>p.name);S.undoP=S.points.slice();on.forEach((p,i)=>p.name=names[i])}
   $('renmsg').textContent=n+' Punkte umbenannt.';render()}
-$('preset').onchange=()=>{const v=$('preset').value;$('patrow').hidden=!!v;if(v)$('pat').value=v;else $('pat').focus()};
+const STD=['WP{nr}','{abflughoehe}m_{nr}','{abflughoehe}m_{name}','{hoehe}m_{nr}','{nr}_{name}','{name}_{hoehe}m'];
+let pats=[...STD];try{const v=JSON.parse(localStorage.getItem('wp-muster'));if(Array.isArray(v))pats=v.filter(x=>typeof x=='string')}catch(e){}
+function drawPats(i){$('preset').replaceChildren(...pats.map(p=>el('option',{},p)));$('preset').selectedIndex=Math.max(0,Math.min(i,pats.length-1));
+  if(pats.length)$('pat').value=$('preset').value;$('pset').disabled=$('pdel').disabled=!pats.length}
+function savePats(i,msg){try{localStorage.setItem('wp-muster',JSON.stringify(pats))}catch(e){}drawPats(i);$('renmsg').textContent=msg}
+$('preset').onchange=()=>{$('pat').value=$('preset').value};
+$('padd').onclick=()=>{const v=$('pat').value.trim();if(!v)return;let i=pats.indexOf(v);if(i<0)i=pats.push(v)-1;savePats(i,'Muster gespeichert.')};
+$('pset').onclick=()=>{const v=$('pat').value.trim(),i=$('preset').selectedIndex;if(!v||i<0)return;pats[i]=v;savePats(i,'Muster geändert.')};
+$('pdel').onclick=()=>{const i=$('preset').selectedIndex;if(i<0)return;pats.splice(i,1);savePats(i,'Muster gelöscht.')};
+$('preset0').onclick=()=>{pats=[...STD];savePats(0,'Standardliste wiederhergestellt.')};
+drawPats(0);
 $('dopat').onclick=()=>{const a=num($('startnr').value)??1;
   rename((p,i)=>expand($('pat').value,p,pad(a+i)));
   if(/\{(abflug)?hoehe\}/.test($('pat').value)){const q=S.points.filter(p=>p.on&&p.name.includes('?')).length;
@@ -238,8 +249,7 @@ $('save').onclick=async()=>{const base=S.name.replace(/[^\p{L}\p{N} ._-]/gu,'').
   if(!dl){$('savemsg').textContent='Speichern ist in dieser Ansicht nicht verfügbar.';return}
   try{await dl.save({filename:base+'.zip',data:zip(files)});$('savemsg').textContent='Gespeichert: '+base+'.zip'}
   catch(e){$('savemsg').textContent=e.code=='declined'?'Speichern abgebrochen.':'Speichern hier nicht möglich. Öffne die Seite im Browser.'}};
-function start(d){
-  setTimeout(()=>$('preset').onchange(),0);if(d&&d.points){S=d;$('rname').value=S.name}
+function start(d){if(d&&d.points){S=d;$('rname').value=S.name}
   delete S.undo;delete S.undoP;
   if(!window.claude)$('savemsg').textContent='CUP und GPX werden als einzelne Dateien gespeichert.';render();
   window.claude?.use?.('downloads').then(x=>{dl=x;if(!x)$('savemsg').textContent='Speichern ist in dieser Ansicht nicht verfügbar.';const hidden=$('qr').hidden;render();if(!hidden)drawQR()})}
