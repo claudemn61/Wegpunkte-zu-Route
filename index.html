@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wegpunkte zu Route</title>
+<meta name="apple-mobile-web-app-title" content="Wegpunkte">
+<meta name="claude:search" content="Konverter für Gleitschirm- und Segelflug-Wegpunkte. Man lädt GPX-, CUP- oder KML-Dateien, ordnet die Punkte zu einer Route, wählt Zylinder, Linie oder FAI-Sektor und speichert als CUP, GPX oder QR-Code.">
+<style>
+:root{--bg:#f1f4f9;--card:#fff;--fg:#10151c;--mut:#4d5868;--line:#c9d3e0;--blue:#0069a8;--pur:#9012c8;--warn:#9a5b00}
+@media(prefers-color-scheme:dark){:root{--bg:#10151c;--card:#1b222c;--fg:#eef2f7;--mut:#a4afbf;--line:#3a4656;--pur:#cf7bf5;--warn:#f0b45a}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}h1{font-size:22px;margin:4px 0}h2{font-size:15px;color:var(--mut);margin:20px 0 6px}
+.card{background:var(--card);border-radius:8px;padding:12px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff;width:100%;padding:13px;margin-top:8px}
+button:disabled{opacity:.4;cursor:default}
+summary{cursor:pointer;padding:10px 0;color:var(--blue)}textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px}
+input[type=number]{width:5em}
+input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.row label{flex:1}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tiles button{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--pur)}
+.tiles button span{color:var(--mut)}
+.tiles button.on{background:var(--blue);border-color:var(--blue);color:#fff}.tiles button.on span{color:#fff}
+#list{list-style:none;margin:8px 0 0;padding:0}#list li{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:6px 0}
+#list .nm{flex:1;min-width:0;text-align:left;border:0;background:none;padding:4px;overflow:hidden}
+#list small{display:block;color:var(--mut)}#list li.off .nm{opacity:.4}#list li button.s{padding:6px 9px}
+dialog{background:var(--bg);color:var(--fg);border:0;border-radius:12px;width:min(92vw,420px);padding:14px}
+dialog::backdrop{background:#0008}
+#qr{background:#fff;padding:8px;border-radius:8px;display:block;width:100%;box-sizing:border-box;image-rendering:pixelated}
+.mut{color:var(--mut);font-size:14px}.warn{color:var(--warn);font-size:14px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Wegpunkte → Route</h1>
+<div class="mut">GPX, CUP oder KML laden. Die Dateien bleiben auf deinem Gerät.</div>
+
+<h2>1. Sammlung laden</h2>
+<div class="card">
+  <input type="file" id="file" multiple>
+  <div id="loadmsg" class="mut"></div>
+</div>
+
+<h2>2. Wendepunktsektor für alle Punkte</h2>
+<div class="card" id="global"></div>
+
+<h2>3. Route</h2>
+<div class="card">
+  <div class="row"><label for="rname">Name</label><input type="text" id="rname" value="Route"></div>
+  <details><summary>Punkte im Batch umbenennen</summary>
+    <div class="mut row">Gilt für alle angehakten Punkte, in der Reihenfolge der Liste.</div>
+    <div class="row"><label for="pat">Muster</label><input type="text" id="pat" value="WP{nr}"></div>
+    <div class="mut">{nr} = Nummer, {name} = bisheriger Name, {hoehe} = Höhe in m</div>
+    <div class="row"><label for="startnr">Erste Nummer</label><input type="number" id="startnr" value="1" min="0"><label for="digits">Stellen</label><input type="number" id="digits" value="2" min="1" max="4"></div>
+    <div class="row"><button id="dopat">Muster anwenden</button></div>
+    <div class="row"><input type="text" id="find" placeholder="Suchen" aria-label="Suchen" size="8"><input type="text" id="repl" placeholder="Ersetzen durch" aria-label="Ersetzen durch" size="8"><button id="dofind">Ersetzen</button></div>
+    <div class="row"><textarea id="names" rows="5" aria-label="Namensliste, ein Name pro Zeile"></textarea></div>
+    <div class="row"><button id="getnames">Aktuelle Namen einfüllen</button><button id="setnames">Liste übernehmen</button></div>
+    <div class="row"><button id="undo" disabled>Letzte Umbenennung rückgängig</button></div>
+    <div id="renmsg" class="mut"></div>
+  </details>
+  <div class="row"><button id="rev">Reihenfolge umkehren</button><button id="clear">Liste leeren</button></div>
+  <div id="stats" class="mut row"></div>
+  <ul id="list"></ul>
+</div>
+
+<h2>4. Exportieren</h2>
+<div class="card">
+  <div class="row"><span>Formate:</span><span><input type="checkbox" id="fcup" checked> <label for="fcup">CUP</label></span><span><input type="checkbox" id="fgpx" checked> <label for="fgpx">GPX</label></span></div>
+  <button class="main" id="save" disabled>Speichern</button>
+  <div id="savemsg" class="mut">Gespeichert wird ein ZIP. In «Dateien» antippen zum Entpacken. Für Navigator die CUP-Datei nehmen.</div>
+  <button class="main" id="showqr" disabled>QR-Code für die Aufgabe anzeigen</button>
+  <div id="qrmsg" class="warn"></div>
+  <canvas id="qr" hidden></canvas>
+</div>
+</main>
+
+<dialog id="dlg"><div class="row"><label for="dname">Name</label><input type="text" id="dname"></div><div class="card" id="dzone"></div>
+<div class="row"><button id="dreset">Wie alle</button><button id="dok" class="main">Fertig</button></div></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const DEF={cyl:400,line:400,fai:3000};
+const DIRS=[['auto','Automatisch'],['0','Fest'],['1','Symmetrisch'],['2','Nächster'],['3','Vorheriger'],['4','Abflugpunkt']];
+const TYPES=[['cyl','Zylinder','<circle cx="20" cy="20" r="16" fill="currentColor" fill-opacity=".25" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="4" fill="currentColor"/>'],
+['line','Linie','<path d="M6 34L34 6" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="4.5" fill="currentColor"/>'],
+['fai','FAI Sektor','<path d="M8 34V4a30 30 0 0 1 30 30Z" fill="currentColor" fill-opacity=".4" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="34" r="4.5" fill="currentColor"/>']];
+const newZone=()=>({type:'cyl',r:{...DEF},dir:'auto',angle:0});
+let S={points:[],zone:newZone(),name:'Route'};
+
+/* ---------- Einlesen ---------- */
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:null};
+function csv(line){const o=[];let c='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];
+  if(q){if(ch=='"'){if(line[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==','){o.push(c);c=''}else c+=ch}o.push(c);return o}
+function coord(s){const m=/^\s*(\d+)(\d\d(?:\.\d+)?)\s*([NSEW])\s*$/i.exec(s||'');if(!m)return null;const v=+m[1]+m[2]/60;return /[SW]/i.test(m[3])?-v:v}
+function elev(s){const n=num(s);return n===null?null:/ft/i.test(s)?n*0.3048:n}
+function parseCUP(t){const lines=t.replace(/^\uFEFF/,'').split(/\r?\n/);const h=csv(lines[0]).map(x=>x.trim().toLowerCase());
+  const col=(n,d)=>h.indexOf(n)<0?d:h.indexOf(n);const iN=col('name',0),iLa=col('lat',3),iLo=col('lon',4),iE=col('elev',5),out=[];
+  for(const l of lines){if(l.startsWith('-----'))break;const f=csv(l);const lat=coord(f[iLa]),lon=coord(f[iLo]);
+    if(lat!==null&&lon!==null)out.push({name:f[iN],lat,lon,ele:elev(f[iE])})}return out}
+function parseXML(t){const d=new DOMParser().parseFromString(t,'application/xml');if(d.getElementsByTagName('parsererror').length)throw Error('XML nicht lesbar');
+  const all=n=>[...d.getElementsByTagNameNS('*',n)];const txt=(e,n)=>e.getElementsByTagNameNS('*',n)[0]?.textContent.trim();
+  if(d.documentElement.localName=='kml')return all('Placemark').flatMap(p=>{const pt=p.getElementsByTagNameNS('*','Point')[0];if(!pt)return[];
+    const [lon,lat,e]=(txt(pt,'coordinates')||'').split(',').map(num);return lat==null?[]:[{name:txt(p,'name'),lat,lon,ele:e||null}]});
+  let els=all('wpt');if(!els.length)els=all('rtept');
+  return els.map(e=>({name:txt(e,'name'),lat:num(e.getAttribute('lat')),lon:num(e.getAttribute('lon')),ele:num(txt(e,'ele'))})).filter(p=>p.lat!==null&&p.lon!==null)}
+async function load(files){const msg=[];for(const f of files){try{const t=await f.text();const pts=t.trimStart().startsWith('<')?parseXML(t):parseCUP(t);
+    if(!pts.length){msg.push(f.name+': keine Wegpunkte gefunden');continue}
+    if(!S.points.length){S.name=f.name.replace(/\.[^.]+$/,'');$('rname').value=S.name}
+    delete S.undo;
+    for(const p of pts)S.points.push({...p,name:p.name||'WP',on:true,zone:null});msg.push(f.name+': '+pts.length+' Punkte')}
+  catch(e){msg.push(f.name+': '+e.message)}}
+  $('loadmsg').textContent=msg.join(' · ');render()}
+
+/* ---------- Route ---------- */
+function route(){const on=S.points.filter(p=>p.on),used=new Set();
+  return on.map((p,i)=>{let base=p.name,n=base,k=2;while(used.has(n))n=base+'_'+k++;used.add(n);
+    return{...p,name:n,z:p.zone||S.zone}})}
+function km(a,b){const r=Math.PI/180,x=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+
+/* ---------- Ausgabe ---------- */
+function dm(v,w,h){const t=Math.round(Math.abs(v)*60000),d=Math.floor(t/60000);return String(d).padStart(w,'0')+((t-d*60000)/1000).toFixed(3).padStart(6,'0')+h[v>=0?0:1]}
+const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+function obs(p,i,n){const z=p.z,auto=i==0?2:i==n-1?3:1,style=z.type=='cyl'||z.dir=='auto'?auto:+z.dir;
+  let s=`ObsZone=${i},Style=${style},R1=${Math.round(z.r[z.type])}m,A1=${{cyl:180,line:90,fai:45}[z.type]}`;
+  if(z.type=='line')s+=',Line=1';if(style==0)s+=`,A12=${z.angle}`;return s}
+function cup(){const r=route(),out=['name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc'];
+  for(const p of r)out.push([q(p.name),q(p.name),'',dm(p.lat,2,'NS'),dm(p.lon,3,'EW'),p.ele===null?'':p.ele.toFixed(1)+'m',1,'','','','""'].join(','));
+  out.push('-----Related Tasks-----',[q(S.name),q('???'),...r.map(p=>q(p.name)),q('???')].join(','),...r.map((p,i)=>obs(p,i,r.length)));
+  return out.join('\r\n')+'\r\n'}
+const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function gpx(){const r=route(),pt=(t,p)=>`<${t} lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${p.ele===null?'':`<ele>${Math.round(p.ele)}</ele>`}<name>${x(p.name)}</name></${t}>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Wegpunkte zu Route">\n${r.map(p=>pt('wpt',p)).join('')}<rte><name>${x(S.name)}</name>\n${r.map(p=>pt('rtept',p)).join('')}</rte>\n</gpx>\n`}
+function poly(v){v=v<0?~(v<<1):v<<1;let s='';while(v>=32){s+=String.fromCharCode((32|(v&31))+63);v>>=5}return s+String.fromCharCode(v+63)}
+function xctsk(){return 'XCTSK:'+JSON.stringify({taskType:'CLASSIC',version:2,t:route().map(p=>({z:poly(Math.round(p.lon*1e5))+poly(Math.round(p.lat*1e5))+poly(Math.round(p.ele||0))+poly(Math.round(p.z.r.cyl)),n:p.name}))})}
+
+/* ---------- ZIP ohne Kompression ---------- */
+function crc(b){let c=~0;for(const v of b){c^=v;for(let k=0;k<8;k++)c=c>>>1^(0xEDB88320&-(c&1))}return ~c>>>0}
+function zip(files){const enc=new TextEncoder(),parts=[],dir=[];let off=0;
+  const rec=(n,f)=>{const a=new Uint8Array(n),v=new DataView(a.buffer);f((o,x)=>v.setUint16(o,x,true),(o,x)=>v.setUint32(o,x,true));return a};
+  for(const [name,text] of files){const n=enc.encode(name),d=enc.encode(text),c=crc(d);
+    const h=rec(30,(s,l)=>{l(0,0x04034b50);s(4,20);s(6,0x800);s(12,33);l(14,c);l(18,d.length);l(22,d.length);s(26,n.length)});
+    dir.push(rec(46,(s,l)=>{l(0,0x02014b50);s(4,20);s(6,20);s(8,0x800);s(14,33);l(16,c);l(20,d.length);l(24,d.length);s(28,n.length);l(42,off)}),n);
+    parts.push(h,n,d);off+=30+n.length+d.length}
+  const size=dir.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts,...dir,rec(22,(s,l)=>{l(0,0x06054b50);s(8,files.length);s(10,files.length);l(12,size);l(16,off)})])}
+
+/* ---------- Oberfläche ---------- */
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function zoneUI(box,z,change){const tiles=el('div',{className:'tiles'});
+  for(const [k,label,svg] of TYPES){const b=el('button',{type:'button',className:z.type==k?'on':''});
+    b.innerHTML=`<svg width="42" height="42" viewBox="0 0 40 40" fill="none">${svg}</svg><span>${label}</span>`;b.onclick=()=>{z.type=k;change()};tiles.append(b)}
+  const rad=el('input',{type:'number',step:'0.1',min:'0.05',value:z.r[z.type]/1000,size:6,ariaLabel:'Radius in km'});
+  rad.onchange=()=>{const v=num(rad.value);z.r[z.type]=v>0?v*1000:DEF[z.type];change()};
+  const kids=[tiles,el('div',{className:'row'},el('label',{},'Radius (km)'),rad)];
+  if(z.type!='cyl'){const sel=el('select',{ariaLabel:'Richtung'},...DIRS.map(([v,t])=>el('option',{value:v},t)));sel.value=z.dir;sel.onchange=()=>{z.dir=sel.value;change()};
+    kids.push(el('div',{className:'row'},el('label',{},'Richtung'),sel));
+    if(z.dir=='0'){const a=el('input',{type:'number',min:0,max:359,value:z.angle,ariaLabel:'Winkel in Grad'});a.onchange=()=>{z.angle=num(a.value)||0;change()};
+      kids.push(el('div',{className:'row'},el('label',{},'Winkel (°)'),a))}}
+  box.replaceChildren(...kids)}
+const label=z=>TYPES.find(t=>t[0]==z.type)[1]+' '+z.r[z.type]/1000+' km';
+let editing=null;
+function drawDialog(){const p=editing;zoneUI($('dzone'),p.zone||(p._tmp||(p._tmp=structuredClone(S.zone))),()=>{p.zone=p.zone||p._tmp;drawDialog();render()})}
+function move(i,d){const a=S.points,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];render()}
+function render(){
+  zoneUI($('global'),S.zone,render);
+  const r=route();let k=0;
+  $('list').replaceChildren(...S.points.map((p,i)=>{const cb=el('input',{type:'checkbox',checked:p.on,ariaLabel:'In Route'});cb.onchange=()=>{p.on=cb.checked;render()};
+    const name=p.on?r[k++].name:p.name;
+    const nm=el('button',{className:'nm'},name,el('small',{},label(p.zone||S.zone)+(p.zone?' (eigen)':'')));
+    nm.onclick=()=>{editing=p;delete p._tmp;$('dname').value=p.name;drawDialog();$('dlg').showModal()};
+    return el('li',{className:p.on?'':'off'},cb,nm,el('button',{className:'s',ariaLabel:'Nach oben',onclick:()=>move(i,-1)},'↑'),el('button',{className:'s',ariaLabel:'Nach unten',onclick:()=>move(i,1)},'↓'))}));
+  const d=r.slice(1).reduce((s,p,i)=>s+km(r[i],p),0);
+  $('stats').textContent=S.points.length?`${r.length} Punkte · ${d.toFixed(1)} km von Punkt zu Punkt`:'Noch keine Punkte geladen.';
+  const ok=r.length>1,cyl=r.every(p=>p.z.type=='cyl');
+  $('save').disabled=!r.length||!($('fcup').checked||$('fgpx').checked);
+  $('undo').disabled=!S.undo;$('showqr').disabled=!ok||!cyl;
+  $('qrmsg').textContent=ok&&!cyl?'Der QR-Code (XCTrack-Format) kann nur Zylinder. Für Linie oder FAI Sektor die CUP-Datei nehmen.':'';
+  $('qr').hidden=true;
+}
+function drawQR(){try{qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];const c=qrcode(0,'M');c.addData(xctsk(),'Byte');c.make();
+    const n=c.getModuleCount(),s=6,cv=$('qr');cv.width=cv.height=(n+8)*s;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#000';
+    for(let y=0;y<n;y++)for(let i=0;i<n;i++)if(c.isDark(y,i))g.fillRect((i+4)*s,(y+4)*s,s,s);cv.hidden=false}
+  catch(e){$('qrmsg').textContent=typeof qrcode=='undefined'?'QR-Bibliothek konnte nicht geladen werden.':'Zu viele Punkte für einen QR-Code. Bitte Punkte abwählen oder CUP nehmen.'}}
+
+let dl=null;
+$('file').onchange=e=>{load([...e.target.files]).then(()=>e.target.value='')};
+$('rname').oninput=e=>{S.name=e.target.value||'Route'};
+$('dname').onchange=e=>{const v=e.target.value.trim();if(v){editing.name=v;render()}};
+function rename(fn){const on=S.points.filter(p=>p.on),names=on.map((p,i)=>(fn(p,i)??'').trim()||p.name),n=on.filter((p,i)=>names[i]!==p.name).length;
+  if(n){S.undo=S.points.map(p=>p.name);S.undoP=S.points.slice();on.forEach((p,i)=>p.name=names[i])}
+  $('renmsg').textContent=n+' Punkte umbenannt.';render()}
+$('dopat').onclick=()=>{const a=num($('startnr').value)??1,w=num($('digits').value)||2;
+  rename((p,i)=>$('pat').value.replace(/\{(nr|name|hoehe)\}/g,(m,k)=>k=='nr'?String(a+i).padStart(w,'0'):k=='name'?p.name:p.ele===null?'':Math.round(p.ele)))};
+$('dofind').onclick=()=>{const f=$('find').value;if(f)rename(p=>p.name.split(f).join($('repl').value))};
+$('getnames').onclick=()=>{$('names').value=S.points.filter(p=>p.on).map(p=>p.name).join('\n')};
+$('setnames').onclick=()=>{const l=$('names').value.split(/\r?\n/);rename((p,i)=>l[i])};
+$('undo').onclick=()=>{S.undoP.forEach((p,i)=>p.name=S.undo[i]);delete S.undo;delete S.undoP;$('renmsg').textContent='Rückgängig gemacht.';render()};
+$('fcup').onchange=$('fgpx').onchange=render;
+$('rev').onclick=()=>{S.points.reverse();render()};
+$('clear').onclick=()=>{S.points=[];delete S.undo;delete S.undoP;$('loadmsg').textContent='';render()};
+$('dok').onclick=()=>$('dlg').close();
+$('dreset').onclick=()=>{editing.zone=null;delete editing._tmp;drawDialog();render()};
+$('showqr').onclick=drawQR;
+function direct(name,data){const a=el('a',{href:URL.createObjectURL(data),download:name});document.body.append(a);a.click();a.remove()}
+$('save').onclick=async()=>{const base=S.name.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'Route';
+  const files=[];if($('fcup').checked)files.push([base+'.cup',cup()]);if($('fgpx').checked)files.push([base+'.gpx',gpx()]);
+  if(!window.claude){files.forEach(([n,t],i)=>setTimeout(()=>direct(n,new Blob([t],{type:'application/octet-stream'})),i*500));$('savemsg').textContent='Heruntergeladen.';return}
+  if(!dl){$('savemsg').textContent='Speichern ist in dieser Ansicht nicht verfügbar.';return}
+  try{await dl.save({filename:base+'.zip',data:zip(files)});$('savemsg').textContent='Gespeichert: '+base+'.zip'}
+  catch(e){$('savemsg').textContent=e.code=='declined'?'Speichern abgebrochen.':'Speichern hier nicht möglich. Öffne die Seite im Browser.'}};
+function start(d){if(d&&d.points){S=d;$('rname').value=S.name}
+  delete S.undo;delete S.undoP;
+  if(!window.claude)$('savemsg').textContent='CUP und GPX werden als einzelne Dateien gespeichert.';render();
+  window.claude?.use?.('downloads').then(x=>{dl=x;if(!x)$('savemsg').textContent='Speichern ist in dieser Ansicht nicht verfügbar.';const hidden=$('qr').hidden;render();if(!hidden)drawQR()})}
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
