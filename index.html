@@ -21,7 +21,7 @@ button,input,select{font:inherit;color:inherit}
 button{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer}
 button.main{background:var(--blue);border-color:var(--blue);color:#fff;width:100%;padding:13px;margin-top:8px}
 button:disabled{opacity:.4;cursor:default}
-summary{cursor:pointer;padding:10px 0;color:var(--blue)}textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px}
+summary{cursor:pointer;padding:10px 0;color:var(--blue)}
 input[type=number]{width:5em}
 input[type=text],input[type=number],select{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:0}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.row label{flex:1}
@@ -71,9 +71,6 @@ dialog::backdrop{background:#0008}
     <div class="mut">Geradlinig gerechnet, ohne Wind und ohne Gelände dazwischen.</div>
     <div class="row"><label for="startnr">Erste Nummer</label><input type="number" id="startnr" value="1" min="0"><label for="digits">Stellen</label><input type="number" id="digits" value="2" min="1" max="4"></div>
     <div class="row"><button id="dopat">Muster anwenden</button></div>
-    <div class="row"><input type="text" id="find" placeholder="Suchen" aria-label="Suchen" size="8"><input type="text" id="repl" placeholder="Ersetzen durch" aria-label="Ersetzen durch" size="8"><button id="dofind">Ersetzen</button></div>
-    <div class="row"><textarea id="names" rows="5" aria-label="Namensliste, ein Name pro Zeile"></textarea></div>
-    <div class="row"><button id="getnames">Aktuelle Namen einfüllen</button><button id="setnames">Liste übernehmen</button></div>
     <div class="row"><button id="undo" disabled>Letzte Umbenennung rückgängig</button></div>
     <div id="renmsg" class="mut"></div>
   </details>
@@ -265,9 +262,6 @@ $('dopat').onclick=()=>{const a=num($('startnr').value)??1;
   rename((p,i)=>expand($('pat').value,p,pad(a+i)));
   if(/\{(abflug)?hoehe\}/.test($('pat').value)){const q=S.points.filter(p=>p.on&&p.name.includes('?')).length;
     if(q)$('renmsg').textContent+=' '+q+' mit «?»: Höhe fehlt oder kein nächster Punkt.'}};
-$('dofind').onclick=()=>{const f=$('find').value;if(f)rename(p=>p.name.split(f).join($('repl').value))};
-$('getnames').onclick=()=>{$('names').value=S.points.filter(p=>p.on).map(p=>p.name).join('\n')};
-$('setnames').onclick=()=>{const l=$('names').value.split(/\r?\n/);rename((p,i)=>l[i])};
 $('undo').onclick=()=>{S.undoP.forEach((p,i)=>p.name=S.undo[i]);delete S.undo;delete S.undoP;$('renmsg').textContent='Rückgängig gemacht.';render()};
 $('fcup').onchange=$('fgpx').onchange=render;
 for(const id of ['glide','safety','round']){try{const v=localStorage.getItem('wp-'+id);if(v)$(id).value=v}catch(e){}
