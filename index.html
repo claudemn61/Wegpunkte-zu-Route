@@ -84,6 +84,7 @@ dialog::backdrop{background:#0008}
 <h2>4. Exportieren</h2>
 <div class="card">
   <div class="row"><span>Formate:</span><span><input type="checkbox" id="fcup" checked> <label for="fcup">CUP</label></span><span><input type="checkbox" id="fgpx" checked> <label for="fgpx">GPX</label></span></div>
+  <div class="row"><label for="gmode">GPX enthält</label><select id="gmode"><option value="wpt">nur Wegpunkte (Flyskyhy)</option><option value="rte">nur Route</option><option value="both">Wegpunkte und Route</option></select></div>
   <button class="main" id="save" disabled>Speichern</button>
   <div id="savemsg" class="mut">Gespeichert wird ein ZIP. In «Dateien» antippen zum Entpacken. Für Navigator die CUP-Datei nehmen.</div>
   <button class="main" id="showqr" disabled>QR-Code für die Aufgabe anzeigen</button>
@@ -180,8 +181,8 @@ function cup(){const r=route(),out=['name,code,country,lat,lon,elev,style,rwdir,
   out.push('-----Related Tasks-----',[q(S.name),q('???'),...r.map(p=>q(p.name)),q('???')].join(','),...r.map((p,i)=>obs(p,i,r.length)));
   return out.join('\r\n')+'\r\n'}
 const x=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function gpx(){const r=route(),pt=(t,p)=>`<${t} lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${p.ele===null?'':`<ele>${Math.round(p.ele)}</ele>`}<name>${x(p.name)}</name></${t}>\n`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Wegpunkte zu Route">\n${r.map(p=>pt('wpt',p)).join('')}<rte><name>${x(S.name)}</name>\n${r.map(p=>pt('rtept',p)).join('')}</rte>\n</gpx>\n`}
+function gpx(){const m=$('gmode').value,r=route(),pt=(t,p)=>`<${t} lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}">${p.ele===null?'':`<ele>${Math.round(p.ele)}</ele>`}<name>${x(p.name)}</name></${t}>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Wegpunkte zu Route">\n${m!='rte'?r.map(p=>pt('wpt',p)).join(''):''}${m!='wpt'?`<rte><name>${x(S.name)}</name>\n${r.map(p=>pt('rtept',p)).join('')}</rte>\n`:''}</gpx>\n`}
 function poly(v){v=v<0?~(v<<1):v<<1;let s='';while(v>=32){s+=String.fromCharCode((32|(v&31))+63);v>>=5}return s+String.fromCharCode(v+63)}
 function xctsk(){return 'XCTSK:'+JSON.stringify({taskType:'CLASSIC',version:2,t:route().map(p=>({z:poly(Math.round(p.lon*1e5))+poly(Math.round(p.lat*1e5))+poly(Math.round(p.ele||0))+poly(Math.round(p.z.r.cyl)),n:p.name}))})}
 
@@ -266,6 +267,8 @@ $('dopat').onclick=()=>{const a=num($('startnr').value)??1;
     if(q)$('renmsg').textContent+=' '+q+' mit «?»: Höhe fehlt oder kein nächster Punkt.'}};
 $('undo').onclick=()=>{S.undoP.forEach((p,i)=>p.name=S.undo[i]);delete S.undo;delete S.undoP;$('renmsg').textContent='Rückgängig gemacht.';render()};
 $('fcup').onchange=$('fgpx').onchange=render;
+try{const v=localStorage.getItem('wp-gmode');if(v)$('gmode').value=v}catch(e){}
+$('gmode').onchange=()=>{try{localStorage.setItem('wp-gmode',$('gmode').value)}catch(e){}};
 for(const id of ['glide','safety','round']){try{const v=localStorage.getItem('wp-'+id);if(v)$(id).value=v}catch(e){}
   $(id).addEventListener('change',()=>{try{localStorage.setItem('wp-'+id,$(id).value)}catch(e){}render()})}
 $('rev').onclick=()=>{S.points.reverse();render()};
