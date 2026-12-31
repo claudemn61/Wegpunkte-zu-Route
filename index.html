@@ -35,6 +35,7 @@ input[type=text],input[type=number],select{background:var(--card);border:1px sol
 dialog{background:var(--bg);color:var(--fg);border:0;border-radius:12px;width:min(92vw,420px);padding:14px}
 dialog::backdrop{background:#0008}
 #qr{background:#fff;padding:8px;border-radius:8px;display:block;width:100%;box-sizing:border-box;image-rendering:pixelated}
+.head{display:flex;justify-content:space-between;align-items:flex-end;margin:20px 0 6px}.head h2{margin:0}
 .mut{color:var(--mut);font-size:14px}.warn{color:var(--warn);font-size:14px}[hidden]{display:none!important}
 </style>
 </head>
@@ -44,7 +45,7 @@ dialog::backdrop{background:#0008}
 <div class="mut">GPX, CUP, KML, IGC oder XCTrack-Aufgaben laden. Die Dateien bleiben auf deinem Gerät.</div>
 <div class="mut" id="offline"></div>
 
-<h2>1. Sammlung laden</h2>
+<div class="head"><h2>1. Sammlung laden</h2><button id="clear">Liste leeren</button></div>
 <div class="card">
   <input type="file" id="file" multiple>
   <div class="row"><label for="igcn">IGC-Flug: auf wie viele Punkte reduzieren? (vor dem Laden wählen)</label><input type="number" id="igcn" value="20" min="2" max="200"></div>
@@ -74,7 +75,7 @@ dialog::backdrop{background:#0008}
     <div class="row"><button id="undo" disabled>Letzte Umbenennung rückgängig</button></div>
     <div id="renmsg" class="mut"></div>
   </details>
-  <div class="row"><button id="rev">Reihenfolge umkehren</button><button id="clear">Liste leeren</button><button id="resetz">Eigene Zonen zurücksetzen</button></div>
+  <div class="row"><button id="rev">Reihenfolge umkehren</button><button id="resetz">Eigene Zonen zurücksetzen</button></div>
   <div id="stats" class="mut row"></div>
   <ul id="list"></ul>
 </div>
