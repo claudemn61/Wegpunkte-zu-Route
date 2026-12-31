@@ -39,6 +39,7 @@ dialog::backdrop{background:#0008}
 #btns{flex-wrap:nowrap}#btns button{flex:auto;min-width:0;white-space:nowrap;font-size:clamp(12px,3.7vw,15px);padding:8px 4px}
 .load{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.load label{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--line);border-radius:6px;padding:10px 2px;color:var(--blue);cursor:pointer;text-align:center}
 .load label:focus-within{outline:2px solid var(--blue)}.load b{color:var(--fg);white-space:nowrap}.load small{color:var(--mut);font-size:12px}.load input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+.apply{flex-wrap:nowrap;align-items:stretch}.apply button.main{flex:1;margin:0}.apply #undo{display:flex;align-items:center;justify-content:center;width:48px;flex:none}
 .mut{color:var(--mut);font-size:14px}.warn{color:var(--warn);font-size:14px}[hidden]{display:none!important}
 </style>
 </head>
@@ -72,8 +73,7 @@ dialog::backdrop{background:#0008}
     <div class="row"><label for="round">Aufrunden auf (m)</label><input type="number" id="round" value="50" min="1"></div>
     <div class="mut">Geradlinig gerechnet, ohne Wind und ohne Gelände dazwischen.</div>
     <div class="row"><label for="startnr">Erste Nummer</label><input type="number" id="startnr" value="1" min="0"><label for="digits">Stellen</label><input type="number" id="digits" value="2" min="1" max="4"></div>
-    <div class="row"><button id="dopat">Muster anwenden</button></div>
-    <div class="row"><button id="undo" disabled>Letzte Umbenennung rückgängig</button></div>
+    <div class="row apply"><button id="dopat" class="main">Muster anwenden</button><button id="undo" disabled aria-label="Letzte Umbenennung rückgängig" title="Letzte Umbenennung rückgängig"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4"/></svg></button></div>
     <div id="renmsg" class="mut"></div>
   </details>
   <div class="row" id="btns"><button id="rev">Route umkehren</button><button id="resetz">Zonen zurücksetzen</button></div>
