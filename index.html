@@ -36,7 +36,7 @@ dialog{background:var(--bg);color:var(--fg);border:0;border-radius:12px;width:mi
 dialog::backdrop{background:#0008}
 #qr{background:#fff;padding:8px;border-radius:8px;display:block;width:100%;box-sizing:border-box;image-rendering:pixelated}
 .head{display:flex;justify-content:space-between;align-items:flex-end;margin:20px 0 6px}.head h2{margin:0}
-#btns{flex-wrap:nowrap}#btns button{flex:auto;min-width:0;white-space:nowrap;font-size:clamp(12px,3.7vw,16px);padding:8px 4px}
+#btns{flex-wrap:nowrap}#btns button{flex:auto;min-width:0;white-space:nowrap;font-size:clamp(12px,3.7vw,15px);padding:8px 4px}
 .mut{color:var(--mut);font-size:14px}.warn{color:var(--warn);font-size:14px}[hidden]{display:none!important}
 </style>
 </head>
@@ -76,7 +76,7 @@ dialog::backdrop{background:#0008}
     <div class="row"><button id="undo" disabled>Letzte Umbenennung rückgängig</button></div>
     <div id="renmsg" class="mut"></div>
   </details>
-  <div class="row" id="btns"><button id="rev">Reihenfolge umkehren</button><button id="resetz">Eigene Zonen zurücksetzen</button></div>
+  <div class="row" id="btns"><button id="rev">Route umkehren</button><button id="resetz">Zonen zurücksetzen</button></div>
   <div id="stats" class="mut row"></div>
   <ul id="list"></ul>
 </div>
