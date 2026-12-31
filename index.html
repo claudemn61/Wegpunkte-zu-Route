@@ -41,12 +41,13 @@ dialog::backdrop{background:#0008}
 <body>
 <main>
 <h1>Wegpunkte → Route</h1>
-<div class="mut">GPX, CUP, KML oder XCTrack-Aufgaben laden. Die Dateien bleiben auf deinem Gerät.</div>
+<div class="mut">GPX, CUP, KML, IGC oder XCTrack-Aufgaben laden. Die Dateien bleiben auf deinem Gerät.</div>
 <div class="mut" id="offline"></div>
 
 <h2>1. Sammlung laden</h2>
 <div class="card">
   <input type="file" id="file" multiple>
+  <div class="row"><label for="igcn">IGC-Flug: auf wie viele Punkte reduzieren? (vor dem Laden wählen)</label><input type="number" id="igcn" value="20" min="2" max="200"></div>
   <div class="row"><label for="qrfile">QR-Code einer Aufgabe (XCTrack): fotografieren oder Screenshot wählen</label></div>
   <input type="file" id="qrfile" accept="image/*">
   <div id="loadmsg" class="mut"></div>
@@ -125,11 +126,23 @@ function parseXML(t){const d=new DOMParser().parseFromString(t,'application/xml'
   let els=all('wpt');if(!els.length)els=all('rtept');
   return els.map(e=>({name:txt(e,'name'),lat:num(e.getAttribute('lat')),lon:num(e.getAttribute('lon')),ele:num(txt(e,'ele'))})).filter(p=>p.lat!==null&&p.lon!==null)}
 async function load(files){const msg=[];for(const f of files){try{const t=await f.text(),h=t.replace(/^\uFEFF/,'').trimStart();
-    const pts=h.startsWith('<')?parseXML(t):h.startsWith('{')||h.startsWith('XCTSK')?parseTask(t):parseCUP(t);
+    const pts=/\.igc$/i.test(f.name)||/^B\d{13}[NS]/m.test(t)?parseIGC(t):h.startsWith('<')?parseXML(t):h.startsWith('{')||h.startsWith('XCTSK')?parseTask(t):parseCUP(t);
     if(!pts.length){msg.push(f.name+': keine Wegpunkte gefunden');continue}
     add(pts,f.name.replace(/\.[^.]+$/,''));msg.push(f.name+': '+pts.length+' Punkte')}
   catch(e){msg.push(f.name+': '+e.message)}}
   $('loadmsg').textContent=msg.join(' · ');render()}
+
+/* ---------- IGC: Flugspur auf wenige Wendepunkte reduzieren ---------- */
+function igcFixes(t){const o=[];for(const l of t.split(/\r?\n/)){const m=/^B\d{6}(\d{2})(\d{5})([NS])(\d{3})(\d{5})([EW])([AV])([-\d]\d{4})([-\d]\d{4})/.exec(l);if(!m||m[7]=='V')continue;
+  const lat=(+m[1]+m[2]/60000)*(m[3]=='S'?-1:1),lon=(+m[4]+m[5]/60000)*(m[6]=='W'?-1:1);if(!lat&&!lon)continue;o.push({lat,lon,ele:+m[9]||+m[8]||null})}return o}
+function simplify(a,n){if(a.length<=n)return a;const k=Math.cos(a[0].lat*Math.PI/180),xy=a.map(p=>[p.lon*k,p.lat]);
+  const far=(i,j)=>{const [ax,ay]=xy[i],dx=xy[j][0]-ax,dy=xy[j][1]-ay,len=dx*dx+dy*dy;let best={d:0,m:-1,i,j};
+    for(let m=i+1;m<j;m++){const t=len?Math.max(0,Math.min(1,((xy[m][0]-ax)*dx+(xy[m][1]-ay)*dy)/len)):0,d=Math.hypot(xy[m][0]-ax-t*dx,xy[m][1]-ay-t*dy);if(d>best.d)best={d,m,i,j}}return best};
+  const keep=[0,a.length-1],seg=[far(0,a.length-1)];
+  while(keep.length<n){let b=0;for(let x=1;x<seg.length;x++)if(seg[x].d>seg[b].d)b=x;const s=seg[b];if(!s||s.m<0)break;keep.push(s.m);seg.splice(b,1,far(s.i,s.m),far(s.m,s.j))}
+  return keep.sort((x,y)=>x-y).map(i=>a[i])}
+function parseIGC(t){const n=Math.min(200,Math.max(2,Math.round(num($('igcn').value)||20)));
+  return simplify(igcFixes(t),n).map((p,i)=>({...p,name:'P'+String(i+1).padStart(2,'0')}))}
 
 /* ---------- XCTrack ---------- */
 function unpoly(z){const o=[];let v=0,sh=0;for(let i=0;i<z.length;i++){const c=z.charCodeAt(i)-63;v|=(c&31)<<sh;sh+=5;if(c<32){o.push(v&1?~(v>>1):v>>1);v=0;sh=0}}return o}
